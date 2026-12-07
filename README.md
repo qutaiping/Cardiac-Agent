@@ -232,7 +232,7 @@ We retained one assessment per NIfTI file for each task and used the same retain
 | Lingshu-32B | 0.801 | 0.413 | 0.296 | 0.388 | 0.767 |
 | HuatuoGPT-Vision-34B | 0.184 | 0.612 | 0.709 | 0.607 | 0.228 |
 | InternVL3-38B | 0.728 | 0.417 | 0.350 | 0.432 | 0.709 |
-| BAAI Cardiac Agent (Epoch 10) | **0.830** | **0.626** | **0.757** | **0.694** | 0.777 |
+| BAAI Cardiac Agent | **0.830** | **0.626** | **0.757** | **0.694** | 0.777 |
 
 #### Right ventricular assessment
 
@@ -258,7 +258,7 @@ We retained one assessment per NIfTI file for each task and used the same retain
 | Lingshu-32B | 0.956 | 0.961 | 0.971 | 0.971 | 0.976 |
 | HuatuoGPT-Vision-34B | 0.058 | 0.053 | 0.044 | 0.044 | 0.039 |
 | InternVL3-38B | **0.966** | **0.971** | **0.981** | **0.981** | **0.985** |
-| BAAI Cardiac Agent (Epoch 10) | 0.961 | 0.961 | 0.971 | **0.981** | 0.981 |
+| BAAI Cardiac Agent  | 0.961 | 0.961 | 0.971 | **0.981** | 0.981 |
 
 #### Pericardium, valves, and rest perfusion
 
@@ -284,13 +284,13 @@ We retained one assessment per NIfTI file for each task and used the same retain
 | Lingshu-32B | 0.617 | 0.659 | 0.859 | 0.476 |
 | HuatuoGPT-Vision-34B | 0.568 | 0.571 | 0.615 | 0.487 |
 | InternVL3-38B | 0.621 | 0.649 | **0.878** | 0.497 |
-| BAAI Cardiac Agent (Epoch 10) | **0.728** | **0.727** | 0.751 | **0.630** |
+| BAAI Cardiac Agent  | **0.728** | **0.727** | 0.751 | **0.630** |
 
 LVS/RVS, left/right ventricular size. LVW/RVW, wall assessment. LVWM/RVWM, wall motion. LVSF/RVSF, systolic function. LVDF/RVDF, diastolic function. PE, pericardial effusion. MV/TV, mitral/tricuspid valve. Rest MPI, rest myocardial perfusion imaging.
 
 ### Imaging findings BERTScore
 
-The Epoch 10 row is based on 209 imaging-findings examples.
+The Epoch 10 row is based on 210 imaging-findings examples.
 | Method | Precision | Recall | F1 |
 |-------------------------|----------------|----------------|----------------|
 | MedGemma-4B             | 0.789          | 0.829          | 0.809          |
@@ -311,7 +311,7 @@ The Epoch 10 row is based on 209 imaging-findings examples.
 | Lingshu-32B             | 0.839          | 0.852          | 0.845          |
 | HuatuoGPT-Vision-34B    | 0.847          | 0.855          | 0.851          |
 | InternVL3-38B           | 0.809          | 0.841          | 0.825          |
-| BAAI Cardiac Agent (Epoch 10) | **0.9002** | **0.9005** | **0.9002** |
+| BAAI Cardiac Agent  | **0.9002** | **0.9005** | **0.9002** |
 
 After download, data is organized into two categories under the `data/` directory:
 
@@ -481,7 +481,7 @@ The agent's findings interpretation covers the following diagnostic items, each 
 
 - **Backend**: Python, FastAPI, Uvicorn
 - **Deep Learning**: PyTorch, Hugging Face Transformers
-- **Agent checkpoints**: Hulu-Med + Qwen3-VL-8B-Instruct (Epoch 10) and LLaVA (legacy web demo)
+- **Agent checkpoints**: Hulu-Med + Qwen3-VL-8B-Instruct and LLaVA (legacy web demo)
 - **Medical Imaging**: SimpleITK, NumPy
 - **RAG / LLM**: OpenAI-compatible API (ChatCAD)
 - **Frontend**: Vanilla HTML / CSS / JavaScript
