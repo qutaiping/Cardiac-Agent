@@ -14,8 +14,8 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from .epoch10_runtime.constants import MODALITY_TO_ID
-from .epoch10_runtime.settings import checkpoint_path, encoder_path, project_path, qwen_path
+from .vlm_runtime.constants import MODALITY_TO_ID
+from .vlm_runtime.settings import checkpoint_path, encoder_path, project_path, qwen_path
 
 
 class Volume(BaseModel):
@@ -76,14 +76,14 @@ def expand_image_tokens(text, image_token, grid, merge_size):
     return "".join(output)
 
 
-class Epoch10Model:
+class CardiacVLM:
     def __init__(self):
         import torch
         from peft import PeftModel
         from safetensors.torch import load_file
         from transformers import AutoTokenizer
 
-        from .epoch10_runtime.modeling import load_mcr_qwen3vl
+        from .vlm_runtime.modeling import load_mcr_qwen3vl
 
         self.torch = torch
         torch.set_num_threads(min(4, torch.get_num_threads()))
@@ -95,10 +95,8 @@ class Epoch10Model:
 
         checkpoint = checkpoint_path()
         if not (checkpoint / "mcr_qwen3vl_config.json").is_file():
-            raise FileNotFoundError("VLM checkpoint missing. Run python -m serve.epoch10_weights.")
+            raise FileNotFoundError("VLM checkpoint missing. Run python -m serve.vlm_weights.")
         metadata = json.loads((checkpoint / "mcr_qwen3vl_config.json").read_text())
-        if metadata.get("epoch") != 10:
-            raise ValueError("Expected the Epoch 10 checkpoint in the VLM folder.")
         self.tokenizer = AutoTokenizer.from_pretrained(qwen_path(), local_files_only=True)
         model = load_mcr_qwen3vl(
             str(qwen_path()), str(encoder_path()), metadata["mcr_checkpoint"],
@@ -171,7 +169,7 @@ def create_app(model):
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "checkpoint_epoch": 10}
+        return {"status": "ok", "model": "Cardiac Agent VLM"}
 
     @app.post("/generate")
     def generate(request: Request):
@@ -190,7 +188,7 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=40000)
     args = parser.parse_args()
-    uvicorn.run(create_app(Epoch10Model()), host=args.host, port=args.port)
+    uvicorn.run(create_app(CardiacVLM()), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

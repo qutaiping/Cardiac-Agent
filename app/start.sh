@@ -35,8 +35,8 @@ DEMO_FRONTEND_PORT=8080
 # plus the separately managed compact MRG challenger.  Missing fast runtimes
 # are fatal: never silently fall back to the slower reference implementation.
 RUNTIME_PROFILE="${CARDIAC_RUNTIME_PROFILE:-fast}"
-if [ "${RUNTIME_PROFILE}" = "epoch10" ]; then
-    AGENT_BACKEND="${CARDIAC_AGENT_BACKEND:-epoch10}"
+if [ "${RUNTIME_PROFILE}" = "vlm" ]; then
+    AGENT_BACKEND="${CARDIAC_AGENT_BACKEND:-vlm}"
 else
     AGENT_BACKEND="${CARDIAC_AGENT_BACKEND:-vllm}"
 fi
@@ -50,7 +50,7 @@ MRG_URL="${CARDIAC_MRG_URL:-}"
 CONDA_ENV_AGENT="${CARDIAC_CONDA_ENV_AGENT:-cardiac_agent}"       # Controller / legacy Agent
 CONDA_ENV_EXPERT="${CARDIAC_CONDA_ENV_EXPERT:-cardiac_models}"   # Expert models
 CONDA_ENV_DEMO="${CARDIAC_CONDA_ENV_DEMO:-cardiac_agent}"        # Portal backend/frontend
-if [ "${RUNTIME_PROFILE}" = "epoch10" ]; then
+if [ "${RUNTIME_PROFILE}" = "vlm" ]; then
     CONDA_ENV_AGENT="${CARDIAC_CONDA_ENV_AGENT:-${PROJECT_DIR}/.venv}"
     CONDA_ENV_EXPERT="${CARDIAC_CONDA_ENV_EXPERT:-${PROJECT_DIR}/.venv}"
     CONDA_ENV_DEMO="${CARDIAC_CONDA_ENV_DEMO:-${PROJECT_DIR}/.venv}"
@@ -203,11 +203,11 @@ start_controller() {
 start_agent() {
     log_info "启动 Agent | backend: ${AGENT_BACKEND} | port: ${PORT_AGENT} | GPU: ${GPU_AGENT}"
     cd "${PROJECT_DIR}"
-    if [ "${AGENT_BACKEND}" = "epoch10" ]; then
+    if [ "${AGENT_BACKEND}" = "vlm" ]; then
         CUDA_VISIBLE_DEVICES="${GPU_AGENT}" nohup bash -c "
             set -e
             ${ACTIVATE_AGENT}
-            exec python -m serve.epoch10_worker --host \"${LISTEN_HOST}\" --port \"${PORT_AGENT}\"
+            exec python -m serve.vlm_worker --host \"${LISTEN_HOST}\" --port \"${PORT_AGENT}\"
         " > "${LOG_DIR}/agent_model.log" 2>&1 &
     elif [ "${AGENT_BACKEND}" = "vllm" ]; then
         if [ -z "${VLLM_PYTHON}" ] || [ ! -x "${VLLM_PYTHON}" ]; then
@@ -244,7 +244,7 @@ start_agent() {
                 --device cuda
         " > "${LOG_DIR}/agent_model.log" 2>&1 &
     else
-        log_error "unknown CARDIAC_AGENT_BACKEND=${AGENT_BACKEND}; expected epoch10, vllm or legacy"
+        log_error "unknown CARDIAC_AGENT_BACKEND=${AGENT_BACKEND}; expected vlm, vllm or legacy"
         return 1
     fi
 
@@ -435,7 +435,7 @@ start_workers() {
 start_demo_backend() {
     log_info "启动 Demo Backend | port: ${DEMO_BACKEND_PORT} | env: ${CONDA_ENV_DEMO}"
 
-    if [ "${RUNTIME_PROFILE}" = "epoch10" ] && check_port "$DEMO_BACKEND_PORT"; then
+    if [ "${RUNTIME_PROFILE}" = "vlm" ] && check_port "$DEMO_BACKEND_PORT"; then
         log_error "Backend port ${DEMO_BACKEND_PORT} is in use."
         return 1
     fi
@@ -480,7 +480,7 @@ start_demo_backend() {
         ${ACTIVATE_DEMO}
         cd \"${PROJECT_DIR}\"
 
-        if [ \"${RUNTIME_PROFILE}\" = epoch10 ]; then
+        if [ \"${RUNTIME_PROFILE}\" = vlm ]; then
             exec python -m uvicorn app.routes.api:create_api_app --factory --host \"${LISTEN_HOST}\" --port \"${DEMO_BACKEND_PORT}\"
         fi
         exec python -m app.server --serve --port \"${DEMO_BACKEND_PORT}\"
@@ -522,7 +522,7 @@ start_demo_backend() {
 start_demo_frontend() {
     log_info "启动 Demo Frontend | port: ${DEMO_FRONTEND_PORT} | env: ${CONDA_ENV_DEMO}"
 
-    if [ "${RUNTIME_PROFILE}" = "epoch10" ] && check_port "$DEMO_FRONTEND_PORT"; then
+    if [ "${RUNTIME_PROFILE}" = "vlm" ] && check_port "$DEMO_FRONTEND_PORT"; then
         log_error "Frontend port ${DEMO_FRONTEND_PORT} is in use."
         return 1
     fi

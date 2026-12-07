@@ -14,7 +14,7 @@ from app.utils.http_client import get_http_session
 
 
 def generate_with_vlm(prompt, images=None, *, tokens=768):
-    """Call the Epoch 10 worker without applying a LLaVA conversation template."""
+    """Call the VLM worker without applying a LLaVA conversation template."""
     encoded = [
         encode_image_to_base64(image) if os.path.isfile(image) else image
         for image in (images or [])[:18]

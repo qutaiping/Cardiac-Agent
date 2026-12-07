@@ -21,7 +21,7 @@ CONTROLLER_URL = os.getenv(
     "CARDIAC_CONTROLLER_URL", f"http://{SERVICE_HOST}:30000"
 )
 AGENT_URL = os.getenv("CARDIAC_AGENT_URL", f"http://{SERVICE_HOST}:40000")
-VLM_URL = os.getenv("CARDIAC_VLM_URL", AGENT_URL if RUNTIME_PROFILE == "epoch10" else "").rstrip("/")
+VLM_URL = os.getenv("CARDIAC_VLM_URL", AGENT_URL if RUNTIME_PROFILE == "vlm" else "").rstrip("/")
 DEMO_DATA_DIR = "./demo_data"
 
 # Expert Worker 地址配置

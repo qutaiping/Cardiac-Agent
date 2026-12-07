@@ -39,7 +39,7 @@ End-to-end pipeline: from raw DICOM/NIfTI uploads to a downloadable PDF report w
 
 ## Overview
 
-Cardiac-Agent uses a multimodal agent to interpret CMR images, select expert APIs, and integrate their results. The Epoch 10 research configuration can request focused image reviews before drafting an English CMR report.
+Cardiac-Agent uses a multimodal agent to interpret CMR images, select expert APIs, and integrate their results. The Cardiac Agent VLM research configuration can request focused image reviews before drafting an English CMR report.
 
 **Core pipeline:**
 
@@ -66,7 +66,7 @@ Upload (DICOM / NIfTI) → Agent Sequence Identification → Smart Frame Extract
 
 ## Architecture
 
-The web API dispatches CMR tasks to local expert workers. The diagram shows the worker layout used by the legacy agent. The VLM profile connects to the Epoch 10 worker directly.
+The web API dispatches CMR tasks to local expert workers. The diagram shows the worker layout used by the legacy agent. The VLM profile connects to the VLM worker directly.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -171,13 +171,13 @@ Cardiac-Agent/
 
 ## Model Weights
 
-The [Epoch 10 checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. The setup command below downloads the corresponding base weights and prepares the Hulu-Med encoder. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
+The [Cardiac Agent VLM checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. The setup command below downloads the corresponding base weights and prepares the Hulu-Med encoder. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
 
 Place expert checkpoints under the subdirectories below. The legacy demo loads its archived LLaVA weights from `weights/agent/`.
 
 | Subdirectory | Checkpoint file | Model | Task | Worker |
 |---|---|---|---|---|
-| `VLM/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Epoch 10 multimodal agent | `epoch10_worker.py` |
+| `VLM/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Cardiac Agent VLM | `vlm_worker.py` |
 | `agent/` | Archived Hugging Face files | LLaVA | Legacy multimodal agent and web demo | `agent_worker.py` |
 | `cine_seg_first_2CH/` | `Cine_2CH_seg1.pth` | Segmentation stage 1 | Cine 2-Chamber coarse | `cine_2ch_seg_worker.py` |
 | `cine_seg_second_2CH/` | `Cine_2CH_seg2.pth` | Segmentation stage 2 | Cine 2-Chamber refined | `cine_2ch_seg_worker.py` |
@@ -258,7 +258,7 @@ We retained one assessment per NIfTI file for each task and used the same retain
 | Lingshu-32B | 0.956 | 0.961 | 0.971 | 0.971 | 0.976 |
 | HuatuoGPT-Vision-34B | 0.058 | 0.053 | 0.044 | 0.044 | 0.039 |
 | InternVL3-38B | **0.966** | **0.971** | **0.981** | **0.981** | **0.985** |
-| BAAI Cardiac Agent  | 0.961 | 0.961 | 0.971 | **0.981** | 0.981 |
+| BAAI Cardiac Agent | 0.961 | 0.961 | 0.971 | **0.981** | 0.981 |
 
 #### Pericardium, valves, and rest perfusion
 
@@ -284,13 +284,13 @@ We retained one assessment per NIfTI file for each task and used the same retain
 | Lingshu-32B | 0.617 | 0.659 | 0.859 | 0.476 |
 | HuatuoGPT-Vision-34B | 0.568 | 0.571 | 0.615 | 0.487 |
 | InternVL3-38B | 0.621 | 0.649 | **0.878** | 0.497 |
-| BAAI Cardiac Agent  | **0.728** | **0.727** | 0.751 | **0.630** |
+| BAAI Cardiac Agent | **0.728** | **0.727** | 0.751 | **0.630** |
 
 LVS/RVS, left/right ventricular size. LVW/RVW, wall assessment. LVWM/RVWM, wall motion. LVSF/RVSF, systolic function. LVDF/RVDF, diastolic function. PE, pericardial effusion. MV/TV, mitral/tricuspid valve. Rest MPI, rest myocardial perfusion imaging.
 
 ### Imaging findings BERTScore
 
-The Epoch 10 row is based on 210 imaging-findings examples.
+The BAAI Cardiac Agent row is based on 210 imaging-findings examples.
 | Method | Precision | Recall | F1 |
 |-------------------------|----------------|----------------|----------------|
 | MedGemma-4B             | 0.789          | 0.829          | 0.809          |
@@ -311,7 +311,7 @@ The Epoch 10 row is based on 210 imaging-findings examples.
 | Lingshu-32B             | 0.839          | 0.852          | 0.845          |
 | HuatuoGPT-Vision-34B    | 0.847          | 0.855          | 0.851          |
 | InternVL3-38B           | 0.809          | 0.841          | 0.825          |
-| BAAI Cardiac Agent  | **0.9002** | **0.9005** | **0.9002** |
+| BAAI Cardiac Agent | **0.9002** | **0.9005** | **0.9002** |
 
 After download, data is organized into two categories under the `data/` directory:
 
@@ -481,7 +481,7 @@ The agent's findings interpretation covers the following diagnostic items, each 
 
 - **Backend**: Python, FastAPI, Uvicorn
 - **Deep Learning**: PyTorch, Hugging Face Transformers
-- **Agent checkpoints**: Hulu-Med + Qwen3-VL-8B-Instruct and LLaVA (legacy web demo)
+- **Agent checkpoints**: Cardiac Agent VLM (Hulu-Med + Qwen3-VL-8B-Instruct) and LLaVA (legacy web demo)
 - **Medical Imaging**: SimpleITK, NumPy
 - **RAG / LLM**: OpenAI-compatible API (ChatCAD)
 - **Frontend**: Vanilla HTML / CSS / JavaScript
@@ -489,7 +489,7 @@ The agent's findings interpretation covers the following diagnostic items, each 
 
 ## Quick start with VLM
 
-The public VLM profile uses the Epoch 10 checkpoint for sequence recognition, visual question
+The public VLM profile uses Cardiac Agent VLM for sequence recognition, visual question
 answering, and expert-output synthesis. Report and segmentation requests use the CMR expert
 workers included in this repository.
 
@@ -503,8 +503,8 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
 python -m pip install -r requirements.txt
-python -m serve.epoch10_weights --with-experts
-CARDIAC_RUNTIME_PROFILE=epoch10 ./app/start.sh full
+python -m serve.vlm_weights --with-experts
+CARDIAC_RUNTIME_PROFILE=vlm ./app/start.sh full
 ```
 
 Open http://127.0.0.1:8080. For a CMR report, upload SAX and 4CH cine as separate NIfTI files
@@ -524,8 +524,8 @@ to its GPU index. Set `CARDIAC_GPU_AGENT` to the VLM GPU index.
 Run the download command without `--with-experts`, then start the worker directly.
 
 ```bash
-python -m serve.epoch10_weights
-CUDA_VISIBLE_DEVICES=0 python -m serve.epoch10_worker --host 127.0.0.1 --port 40000
+python -m serve.vlm_weights
+CUDA_VISIBLE_DEVICES=0 python -m serve.vlm_worker --host 127.0.0.1 --port 40000
 ```
 
 In a separate terminal, check the worker and run a text generation request.
@@ -645,7 +645,7 @@ The architecture of Cardiac-Agent is heavily inspired by **[MMedAgent](https://g
 
 We also gratefully acknowledge the following projects that Cardiac-Agent builds upon:
 
-- [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) and [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) provide the language backbone and vision encoder for Epoch 10.
+- [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) and [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) provide the language backbone and vision encoder for Cardiac Agent VLM.
 - [LLaVA](https://github.com/haotian-liu/LLaVA) and [LLaVA-Med](https://github.com/microsoft/LLaVA-Med) provide the backbone for the legacy agent.
 - [ChatCAD](https://github.com/zhaozh10/ChatCAD) -- RAG-based medical information retrieval
 

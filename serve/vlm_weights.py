@@ -8,7 +8,7 @@ from shutil import copyfile
 from huggingface_hub import hf_hub_download, snapshot_download
 from safetensors import safe_open
 
-from .epoch10_runtime.settings import (
+from .vlm_runtime.settings import (
     HULU_REPO, HULU_REVISION, QWEN_REPO, QWEN_REVISION, VLM_PREFIX, VLM_REPO,
     checkpoint_path, encoder_path, encoder_source, qwen_path, weight_root,
 )

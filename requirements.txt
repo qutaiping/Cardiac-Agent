@@ -1,4 +1,4 @@
-# Linux CUDA runtime for the public Epoch 10 worker, web API and CMR experts.
+# Linux CUDA runtime for the public VLM worker, web API and CMR experts.
 # Install the torch and torchvision CUDA wheels first, as shown in the README.
 torch==2.8.0
 torchvision==0.23.0

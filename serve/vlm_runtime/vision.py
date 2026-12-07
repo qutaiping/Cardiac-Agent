@@ -21,7 +21,7 @@ def _load_encoder_classes():
     source = encoder_source()
     if not source.is_dir():
         raise FileNotFoundError(
-            f"Hulu-Med encoder source not found: {source}; run python -m serve.epoch10_weights"
+            f"Hulu-Med encoder source not found: {source}; run python -m serve.vlm_weights"
         )
 
     # transformers 4.57 moved this typing alias. The legacy processor uses it
