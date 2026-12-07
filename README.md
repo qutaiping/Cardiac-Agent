@@ -171,13 +171,13 @@ Cardiac-Agent/
 
 ## Model Weights
 
-The [Epoch 10 checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/hulumed_corrected30k_10ep_20261201_epoch_10) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. Inference requires the corresponding base weights and a runtime that implements this architecture. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
+The [Epoch 10 checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. Inference requires the corresponding base weights and a runtime that implements this architecture. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
 
 Place expert checkpoints under the subdirectories below. The legacy demo loads its archived LLaVA weights from `weights/agent/`.
 
 | Subdirectory | Checkpoint file | Model | Task | Worker |
 |---|---|---|---|---|
-| `hulumed_corrected30k_10ep_20261201_epoch_10/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Epoch 10 multimodal agent | Compatible Epoch 10 runtime |
+| `VLM/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Epoch 10 multimodal agent | Compatible Epoch 10 runtime |
 | `agent/` | Archived Hugging Face files | LLaVA | Legacy multimodal agent and web demo | `agent_worker.py` |
 | `cine_seg_first_2CH/` | `Cine_2CH_seg1.pth` | Segmentation stage 1 | Cine 2-Chamber coarse | `cine_2ch_seg_worker.py` |
 | `cine_seg_second_2CH/` | `Cine_2CH_seg2.pth` | Segmentation stage 2 | Cine 2-Chamber refined | `cine_2ch_seg_worker.py` |
@@ -502,7 +502,7 @@ These commands run the legacy web demo included in this repository.
 
 | Resource | Hugging Face | Local path |
 |---|---|---|
-| **Epoch 10 checkpoint** | [Hulu-Med + Qwen3-VL-8B](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/hulumed_corrected30k_10ep_20261201_epoch_10) | `weights/hulumed_corrected30k_10ep_20261201_epoch_10/` |
+| **Epoch 10 checkpoint** | [Hulu-Med + Qwen3-VL-8B](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) | `weights/VLM/` |
 | **Legacy LLaVA weights** | [Archived revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) | LLaVA files from the root of the archived revision go in `weights/agent/`. |
 | **Expert checkpoints** | [Main revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main) | Task subdirectories go in `weights/`. See [Model Weights](#model-weights). |
 | **Test data** | [TaipingQu/CMRAgentEvalSet](https://huggingface.co/datasets/TaipingQu/CMRAgentEvalSet) (dataset) | The supplementary dataset provides a comprehensive evaluation of CMR imaging findings, along with the corresponding API calls. |
