@@ -9,7 +9,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-The system orchestrates a fine-tuned LLaVA-based agent with multiple expert models to provide automated **sequence identification**, **cardiac structure segmentation**, **disease screening**, and **comprehensive report generation**.
+The latest BAAI Cardiac Agent checkpoint uses a Hulu-Med vision encoder and a Qwen3-VL-8B-Instruct language backbone. The agent works with dedicated experts for CMR sequence identification, segmentation, disease screening, and report generation.
 
 </div>
 
@@ -39,7 +39,7 @@ End-to-end pipeline: from raw DICOM/NIfTI uploads to a downloadable PDF report w
 
 ## Overview
 
-Cardiac-Agent adopts an **Agent-Expert** architecture: a central multimodal agent (based on LLaVA) interprets user queries and cardiac MRI images, selects the appropriate expert API, dispatches tasks to specialized deep-learning workers, and summarizes the results in natural language.
+Cardiac-Agent uses a multimodal agent to interpret CMR images, select expert APIs, and integrate their results. The Epoch 10 research configuration can request focused image reviews before drafting an English CMR report.
 
 **Core pipeline:**
 
@@ -65,6 +65,8 @@ Upload (DICOM / NIfTI) → Agent Sequence Identification → Smart Frame Extract
 | **Web Demo** | Interactive web interface for file upload, chat-based analysis, and report download |
 
 ## Architecture
+
+The diagram shows the legacy web demo shipped in this repository.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -169,11 +171,14 @@ Cardiac-Agent/
 
 ## Model Weights
 
-Place the agent under `weights/agent/` (HuggingFace layout). **Expert checkpoints** stay under the **traditional subdirectories** below; each folder holds the listed `.pth` filename (defaults in `app.config`: `expert_weight_path(subdir, filename)`).
+The [Epoch 10 checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/hulumed_corrected30k_10ep_20261201_epoch_10) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. Inference requires the corresponding base weights and a runtime that implements this architecture. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
+
+Place expert checkpoints under the subdirectories below. The legacy demo loads its archived LLaVA weights from `weights/agent/`.
 
 | Subdirectory | Checkpoint file | Model | Task | Worker |
 |---|---|---|---|---|
-| `agent/` | *(HuggingFace files)* | LLaVA (LLaMA + Vision Encoder) | Multimodal Agent | `agent_worker.py` |
+| `hulumed_corrected30k_10ep_20261201_epoch_10/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Epoch 10 multimodal agent | Compatible Epoch 10 runtime |
+| `agent/` | Archived Hugging Face files | LLaVA | Legacy multimodal agent and web demo | `agent_worker.py` |
 | `cine_seg_first_2CH/` | `Cine_2CH_seg1.pth` | Segmentation stage 1 | Cine 2-Chamber coarse | `cine_2ch_seg_worker.py` |
 | `cine_seg_second_2CH/` | `Cine_2CH_seg2.pth` | Segmentation stage 2 | Cine 2-Chamber refined | `cine_2ch_seg_worker.py` |
 | `cine_seg_first_4CH/` | `Cine_4CH_seg1.pth` | Segmentation stage 1 | Cine 4-Chamber coarse | `cine_4ch_seg_worker.py` |
@@ -199,8 +204,94 @@ Download the evaluation set from Hugging Face: **[TaipingQu/CMRAgentEvalSet](htt
 | LGE_SA      | .nii.gz     | 200             | 2131                    |
 | Total       | .nii.gz     | 1003            | 141475                  |
 
-### Imaging Findings Score
-| Method       | findings_bert_score_precision | findings_bert_score_recall | findings_bert_score_f1 |
+### Imaging-feature accuracy
+
+We retained one assessment per NIfTI file for each task and used the same retained assessments for all models. The benchmark includes 206 SAX cine images for ventricular features and pericardial effusion, 205 4CH cine images for valve assessment, and 189 rest perfusion images. The valve assessment used the MedUniEval response format. Bold marks the highest value in each column, including ties.
+
+#### Left ventricular assessment
+
+| Method | LVS | LVW | LVWM | LVSF | LVDF |
+|---|---:|---:|---:|---:|---:|
+| MedM-VL-3B | 0.752 | 0.354 | 0.277 | 0.374 | 0.733 |
+| MedGemma-4B | 0.728 | 0.403 | 0.296 | 0.364 | 0.772 |
+| Hulu-Med-4B | 0.228 | 0.558 | 0.646 | 0.544 | 0.301 |
+| DeepSeek-VL2 | 0.825 | 0.398 | 0.291 | 0.403 | **0.782** |
+| HuatuoGPT-Vision-7B | 0.825 | 0.398 | 0.291 | 0.403 | **0.782** |
+| Hulu-Med-7B | 0.233 | 0.573 | 0.709 | 0.617 | 0.306 |
+| LLaVA-Med-7B | 0.267 | 0.587 | 0.374 | 0.437 | 0.709 |
+| Lingshu-7B | 0.597 | 0.461 | 0.340 | 0.476 | **0.782** |
+| Qwen2.5-VL-7B | 0.801 | 0.398 | 0.296 | 0.408 | 0.767 |
+| Qwen3-VL-8B | 0.592 | 0.466 | 0.398 | 0.383 | 0.680 |
+| InternVL3-8B | 0.165 | 0.544 | 0.267 | 0.437 | 0.714 |
+| Hulu-Med-14B | 0.403 | 0.500 | 0.617 | 0.573 | 0.408 |
+| InternVL3-14B | 0.228 | 0.587 | 0.665 | 0.573 | 0.320 |
+| MedGemma-27B | 0.282 | 0.587 | 0.612 | 0.617 | 0.354 |
+| Qwen3-VL-30B | 0.791 | 0.417 | 0.316 | 0.408 | 0.738 |
+| Qwen2.5-VL-32B | 0.461 | 0.510 | 0.519 | 0.495 | 0.466 |
+| Hulu-Med-32B | 0.820 | 0.403 | 0.316 | 0.408 | 0.777 |
+| Lingshu-32B | 0.801 | 0.413 | 0.296 | 0.388 | 0.767 |
+| HuatuoGPT-Vision-34B | 0.184 | 0.612 | 0.709 | 0.607 | 0.228 |
+| InternVL3-38B | 0.728 | 0.417 | 0.350 | 0.432 | 0.709 |
+| BAAI Cardiac Agent (Epoch 10) | **0.830** | **0.626** | **0.757** | **0.694** | 0.777 |
+
+#### Right ventricular assessment
+
+| Method | RVS | RVW | RVWM | RVSF | RVDF |
+|---|---:|---:|---:|---:|---:|
+| MedM-VL-3B | 0.888 | 0.898 | 0.903 | 0.903 | 0.908 |
+| MedGemma-4B | 0.961 | 0.966 | 0.976 | 0.976 | 0.981 |
+| Hulu-Med-4B | 0.932 | 0.937 | 0.947 | 0.947 | 0.951 |
+| DeepSeek-VL2 | **0.966** | **0.971** | **0.981** | **0.981** | **0.985** |
+| HuatuoGPT-Vision-7B | **0.966** | **0.971** | **0.981** | **0.981** | **0.985** |
+| Hulu-Med-7B | 0.121 | 0.126 | 0.117 | 0.117 | 0.112 |
+| LLaVA-Med-7B | 0.961 | 0.966 | 0.976 | 0.976 | 0.981 |
+| Lingshu-7B | 0.646 | **0.971** | 0.956 | 0.850 | **0.985** |
+| Qwen2.5-VL-7B | **0.966** | **0.971** | **0.981** | **0.981** | **0.985** |
+| Qwen3-VL-8B | 0.947 | 0.961 | 0.961 | 0.961 | 0.966 |
+| InternVL3-8B | 0.752 | 0.748 | 0.854 | 0.757 | 0.859 |
+| Hulu-Med-14B | 0.388 | 0.374 | 0.354 | 0.354 | 0.359 |
+| InternVL3-14B | 0.126 | 0.131 | 0.131 | 0.131 | 0.165 |
+| MedGemma-27B | 0.209 | 0.820 | 0.772 | 0.379 | 0.393 |
+| Qwen3-VL-30B | 0.888 | 0.917 | 0.917 | 0.917 | 0.922 |
+| Qwen2.5-VL-32B | 0.466 | 0.631 | 0.500 | 0.510 | 0.515 |
+| Hulu-Med-32B | 0.951 | 0.956 | 0.956 | 0.956 | 0.961 |
+| Lingshu-32B | 0.956 | 0.961 | 0.971 | 0.971 | 0.976 |
+| HuatuoGPT-Vision-34B | 0.058 | 0.053 | 0.044 | 0.044 | 0.039 |
+| InternVL3-38B | **0.966** | **0.971** | **0.981** | **0.981** | **0.985** |
+| BAAI Cardiac Agent (Epoch 10) | 0.961 | 0.961 | 0.971 | **0.981** | 0.981 |
+
+#### Pericardium, valves, and rest perfusion
+
+| Method | PE | MV | TV | Rest MPI |
+|---|---:|---:|---:|---:|
+| MedM-VL-3B | 0.587 | 0.678 | **0.878** | 0.487 |
+| MedGemma-4B | 0.626 | 0.678 | **0.878** | 0.513 |
+| Hulu-Med-4B | 0.578 | 0.620 | 0.771 | 0.508 |
+| DeepSeek-VL2 | 0.626 | 0.654 | 0.824 | 0.534 |
+| HuatuoGPT-Vision-7B | 0.626 | 0.595 | 0.668 | 0.487 |
+| Hulu-Med-7B | 0.607 | 0.585 | 0.610 | 0.487 |
+| LLaVA-Med-7B | 0.626 | 0.678 | **0.878** | 0.481 |
+| Lingshu-7B | 0.626 | 0.624 | 0.824 | 0.402 |
+| Qwen2.5-VL-7B | 0.626 | 0.678 | **0.878** | 0.481 |
+| Qwen3-VL-8B | 0.621 | 0.678 | **0.878** | 0.497 |
+| InternVL3-8B | 0.534 | 0.673 | **0.878** | 0.545 |
+| Hulu-Med-14B | 0.563 | 0.634 | 0.820 | 0.508 |
+| InternVL3-14B | 0.592 | 0.668 | **0.878** | 0.529 |
+| MedGemma-27B | 0.626 | 0.649 | 0.849 | 0.497 |
+| Qwen3-VL-30B | 0.626 | 0.678 | **0.878** | 0.476 |
+| Qwen2.5-VL-32B | 0.592 | 0.673 | 0.863 | 0.508 |
+| Hulu-Med-32B | 0.631 | 0.654 | 0.834 | 0.487 |
+| Lingshu-32B | 0.617 | 0.659 | 0.859 | 0.476 |
+| HuatuoGPT-Vision-34B | 0.568 | 0.571 | 0.615 | 0.487 |
+| InternVL3-38B | 0.621 | 0.649 | **0.878** | 0.497 |
+| BAAI Cardiac Agent (Epoch 10) | **0.728** | **0.727** | 0.751 | **0.630** |
+
+LVS/RVS, left/right ventricular size. LVW/RVW, wall assessment. LVWM/RVWM, wall motion. LVSF/RVSF, systolic function. LVDF/RVDF, diastolic function. PE, pericardial effusion. MV/TV, mitral/tricuspid valve. Rest MPI, rest myocardial perfusion imaging.
+
+### Imaging findings BERTScore
+
+The Epoch 10 row is based on 209 imaging-findings examples.
+| Method | Precision | Recall | F1 |
 |-------------------------|----------------|----------------|----------------|
 | MedGemma-4B             | 0.789          | 0.829          | 0.809          |
 | Hulumed-4B              | 0.848          | 0.851          | 0.849          |
@@ -220,7 +311,7 @@ Download the evaluation set from Hugging Face: **[TaipingQu/CMRAgentEvalSet](htt
 | Lingshu-32B             | 0.839          | 0.852          | 0.845          |
 | HuatuoGPT-Vision-34B    | 0.847          | 0.855          | 0.851          |
 | InternVL3-38B           | 0.809          | 0.841          | 0.825          |
-| BAAI Cardiac Agent-7B      | **0.898**      | **0.896**      | **0.897**      |
+| BAAI Cardiac Agent (Epoch 10) | **0.9002** | **0.9005** | **0.9002** |
 
 After download, data is organized into two categories under the `data/` directory:
 
@@ -390,7 +481,7 @@ The agent's findings interpretation covers the following diagnostic items, each 
 
 - **Backend**: Python, FastAPI, Uvicorn
 - **Deep Learning**: PyTorch, Hugging Face Transformers
-- **Agent Model**: LLaVA (LLaMA + Vision Encoder), fine-tuned for cardiac MRI
+- **Agent checkpoints**: Hulu-Med + Qwen3-VL-8B-Instruct (Epoch 10) and LLaVA (legacy web demo)
 - **Medical Imaging**: SimpleITK, NumPy
 - **RAG / LLM**: OpenAI-compatible API (ChatCAD)
 - **Frontend**: Vanilla HTML / CSS / JavaScript
@@ -405,11 +496,15 @@ The agent's findings interpretation covers the following diagnostic items, each 
 
 ## Quick Start
 
+These commands run the legacy web demo included in this repository.
+
 ### 1. Weights & Data Download
 
 | Resource | Hugging Face | Local path |
 |---|---|---|
-| **Model weights** | [TaipingQu/BAAI-Cardiac-Agent](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main) (model) | `weights/` — `agent/` plus expert subdirs + `.pth` names in [Model Weights](#model-weights) |
+| **Epoch 10 checkpoint** | [Hulu-Med + Qwen3-VL-8B](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/hulumed_corrected30k_10ep_20261201_epoch_10) | `weights/hulumed_corrected30k_10ep_20261201_epoch_10/` |
+| **Legacy LLaVA weights** | [Archived revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) | LLaVA files from the root of the archived revision go in `weights/agent/`. |
+| **Expert checkpoints** | [Main revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main) | Task subdirectories go in `weights/`. See [Model Weights](#model-weights). |
 | **Test data** | [TaipingQu/CMRAgentEvalSet](https://huggingface.co/datasets/TaipingQu/CMRAgentEvalSet) (dataset) | The supplementary dataset provides a comprehensive evaluation of CMR imaging findings, along with the corresponding API calls. |
 | **CMR-MULTI** | [TaipingQu/CMR-MULTI](https://huggingface.co/datasets/TaipingQu/CMR-MULTI) (dataset) | CMR multi-sequence segmentation dataset |
 
@@ -555,7 +650,8 @@ The architecture of Cardiac-Agent is heavily inspired by **[MMedAgent](https://g
 
 We also gratefully acknowledge the following projects that Cardiac-Agent builds upon:
 
-- [LLaVA](https://github.com/haotian-liu/LLaVA) / [LLaVA-Med](https://github.com/microsoft/LLaVA-Med) -- Multimodal large language model backbone
+- [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) and [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) provide the language backbone and vision encoder for Epoch 10.
+- [LLaVA](https://github.com/haotian-liu/LLaVA) and [LLaVA-Med](https://github.com/microsoft/LLaVA-Med) provide the backbone for the legacy agent.
 - [ChatCAD](https://github.com/zhaozh10/ChatCAD) -- RAG-based medical information retrieval
 
 If you use our work, please also consider citing the following:
