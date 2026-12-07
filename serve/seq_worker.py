@@ -33,6 +33,8 @@ import openai
 
 # Import LLaVA Agent components
 from llava.conversation import conv_templates, SeparatorStyle
+from app.config import VLM_URL
+from app.services.agent_client import generate_with_vlm
 from llava.constants import DEFAULT_IMAGE_TOKEN
 
 # Try to import from MMedAgent serve utilities
@@ -85,6 +87,9 @@ def call_agent(prompt: str, images: List[str], agent_url: str = AGENT_URL) -> st
         Agent's response text (extracted from conversation)
     """
     # Build conversation with proper template
+    if VLM_URL:
+        return generate_with_vlm(prompt, images, tokens=96)
+
     conv = conv_templates["v1"].copy()
     stop_str = conv.sep if conv.sep_style != SeparatorStyle.TWO else conv.sep2
     

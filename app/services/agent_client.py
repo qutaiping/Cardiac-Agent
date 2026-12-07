@@ -8,9 +8,28 @@ from typing import Dict, List, Optional, Tuple
 from llava.conversation import conv_templates, SeparatorStyle
 from llava.constants import DEFAULT_IMAGE_TOKEN
 
-from app.config import API_NAME_TO_WORKER, AGENT_URL, CONTROLLER_URL
+from app.config import API_NAME_TO_WORKER, AGENT_URL, CONTROLLER_URL, VLM_URL
 from app.utils.dicom import encode_image_to_base64
 from app.utils.http_client import get_http_session
+
+
+def generate_with_vlm(prompt, images=None, *, tokens=768):
+    """Call the Epoch 10 worker without applying a LLaVA conversation template."""
+    encoded = [
+        encode_image_to_base64(image) if os.path.isfile(image) else image
+        for image in (images or [])[:18]
+    ]
+    response = get_http_session().post(
+        f"{VLM_URL}/generate",
+        json={
+            "prompt": prompt.replace(DEFAULT_IMAGE_TOKEN, "").strip(),
+            "images": encoded,
+            "tokens": tokens,
+        },
+        timeout=180,
+    )
+    response.raise_for_status()
+    return response.json()["text"]
 
 
 class LLaVAAgentClient:
@@ -20,7 +39,8 @@ class LLaVAAgentClient:
         self.controller_url = controller_url
         self.agent_url = None
         self.session = get_http_session()
-        self._find_agent()
+        if not VLM_URL:
+            self._find_agent()
 
     def _find_agent(self):
         try:
@@ -45,8 +65,18 @@ class LLaVAAgentClient:
             print(f"查找Agent失败: {e}")
             self.agent_url = AGENT_URL
 
+    def _chat_vlm(self, prompt, images):
+        try:
+            text = generate_with_vlm(prompt, images)
+            return text, self._parse_action(text)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"VLM request failed: {error}")
+            return "The VLM worker is unavailable.", None
+
     def chat(self, prompt: str, images: List[str] = None) -> Tuple[str, Optional[Dict]]:
         """与 Agent 进行单轮对话"""
+        if VLM_URL:
+            return self._chat_vlm(prompt, images)
         if not self.agent_url:
             return "Agent不可用", None
 
@@ -104,6 +134,9 @@ class LLaVAAgentClient:
 
     def chat_with_history(self, messages: List[Dict], images: List[str] = None) -> Tuple[str, Optional[Dict]]:
         """与 Agent 进行多轮对话"""
+        if VLM_URL:
+            prompt = "\n\n".join(f"{turn['role']}: {turn['content']}" for turn in messages)
+            return self._chat_vlm(prompt, images)
         if not self.agent_url:
             return "Agent不可用", None
 

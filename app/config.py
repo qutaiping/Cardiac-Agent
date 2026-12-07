@@ -21,6 +21,7 @@ CONTROLLER_URL = os.getenv(
     "CARDIAC_CONTROLLER_URL", f"http://{SERVICE_HOST}:30000"
 )
 AGENT_URL = os.getenv("CARDIAC_AGENT_URL", f"http://{SERVICE_HOST}:40000")
+VLM_URL = os.getenv("CARDIAC_VLM_URL", AGENT_URL if RUNTIME_PROFILE == "epoch10" else "").rstrip("/")
 DEMO_DATA_DIR = "./demo_data"
 
 # Expert Worker 地址配置
@@ -102,8 +103,13 @@ VERSION = "v1"
 # ============ 项目根目录 ============
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+def project_path(path):
+    """Resolve an optional relative override from the checkout root."""
+    return os.path.abspath(os.path.join(PROJECT_ROOT, os.path.expanduser(path)))
+
+
 # ============ 权重目录 ============
-WEIGHTS_DIR = os.path.join(PROJECT_ROOT, "weights")
+WEIGHTS_DIR = project_path(os.getenv("CARDIAC_EXPERT_WEIGHTS_ROOT", "weights"))
 AGENT_MODEL_PATH = os.path.join(WEIGHTS_DIR, "agent")
 
 # 专家模型：保持 weights/ 下传统子目录结构；各目录内为统一命名的 .pth 文件
@@ -137,18 +143,10 @@ def expert_weight_path(subdir: str, filename: str) -> str:
     return os.path.join(WEIGHTS_DIR, subdir, filename)
 
 
-# The deployed weights directory is shared with another service.  Keep the
-# verified SAX stage-2 checkpoint local to this service so repairing this
-# deployment cannot change the behaviour of its neighbour.
-EXPERT_CKPT_CINE_SAX_SEG2_PATH = os.getenv(
+EXPERT_CKPT_CINE_SAX_SEG2_PATH = project_path(os.getenv(
     "CARDIAC_CINE_SAX_SEG2_PATH",
-    os.path.join(
-        PROJECT_ROOT,
-        "weights_overrides",
-        EXPERT_DIR_CINE_SA_SECOND,
-        EXPERT_CKPT_CINE_SAX_SEG2,
-    ),
-)
+    expert_weight_path(EXPERT_DIR_CINE_SA_SECOND, EXPERT_CKPT_CINE_SAX_SEG2),
+))
 
 # ============ 日志 / PID 目录 ============
 LOG_DIR = os.path.join(PROJECT_ROOT, "logs")
@@ -224,7 +222,7 @@ FULL_MODALITY_TO_SHORT = {
 }
 
 # ============ 缓存目录配置 ============
-CACHE_BASE_DIR = os.path.join(PROJECT_ROOT, "cache")
+CACHE_BASE_DIR = project_path(os.getenv("CARDIAC_CACHE_ROOT", "cache"))
 CACHE_UPLOADS_DIR = os.path.join(CACHE_BASE_DIR, "uploads", VERSION)
 CACHE_FRAMES_DIR = os.path.join(CACHE_BASE_DIR, "frames", VERSION)
 CACHE_IMAGES_DIR = os.path.join(CACHE_BASE_DIR, "images", VERSION)

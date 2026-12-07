@@ -1,2 +1,12 @@
 .DS_Store
 **/.DS_Store
+
+# Local runtimes, checkpoints and uploaded studies
+/.venv/
+/.env
+/weights/
+/cache/
+/logs/
+/pids/
+/app/frontend/.pids/
+__pycache__/

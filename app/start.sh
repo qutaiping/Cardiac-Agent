@@ -35,7 +35,11 @@ DEMO_FRONTEND_PORT=8080
 # plus the separately managed compact MRG challenger.  Missing fast runtimes
 # are fatal: never silently fall back to the slower reference implementation.
 RUNTIME_PROFILE="${CARDIAC_RUNTIME_PROFILE:-fast}"
-AGENT_BACKEND="${CARDIAC_AGENT_BACKEND:-vllm}"
+if [ "${RUNTIME_PROFILE}" = "epoch10" ]; then
+    AGENT_BACKEND="${CARDIAC_AGENT_BACKEND:-epoch10}"
+else
+    AGENT_BACKEND="${CARDIAC_AGENT_BACKEND:-vllm}"
+fi
 LISTEN_HOST="${CARDIAC_LISTEN_HOST:-127.0.0.1}"
 VLLM_PYTHON="${CARDIAC_VLLM_PYTHON:-}"
 VLLM_MODEL_PATH="${CARDIAC_VLLM_MODEL_PATH:-}"
@@ -46,6 +50,11 @@ MRG_URL="${CARDIAC_MRG_URL:-}"
 CONDA_ENV_AGENT="${CARDIAC_CONDA_ENV_AGENT:-cardiac_agent}"       # Controller / legacy Agent
 CONDA_ENV_EXPERT="${CARDIAC_CONDA_ENV_EXPERT:-cardiac_models}"   # Expert models
 CONDA_ENV_DEMO="${CARDIAC_CONDA_ENV_DEMO:-cardiac_agent}"        # Portal backend/frontend
+if [ "${RUNTIME_PROFILE}" = "epoch10" ]; then
+    CONDA_ENV_AGENT="${CARDIAC_CONDA_ENV_AGENT:-${PROJECT_DIR}/.venv}"
+    CONDA_ENV_EXPERT="${CARDIAC_CONDA_ENV_EXPERT:-${PROJECT_DIR}/.venv}"
+    CONDA_ENV_DEMO="${CARDIAC_CONDA_ENV_DEMO:-${PROJECT_DIR}/.venv}"
+fi
 
 # Conda初始化路径 (根据你的系统修改)
 CONDA_PATH="${CARDIAC_CONDA_PATH:-${HOME}/anaconda3}"
@@ -192,11 +201,15 @@ start_controller() {
 }
 
 start_agent() {
-    log_info "启动 LLaVA Agent | backend: ${AGENT_BACKEND} | port: ${PORT_AGENT} | GPU: ${GPU_AGENT}"
+    log_info "启动 Agent | backend: ${AGENT_BACKEND} | port: ${PORT_AGENT} | GPU: ${GPU_AGENT}"
     cd "${PROJECT_DIR}"
-    export CUDA_LAUNCH_BLOCKING=1
-
-    if [ "${AGENT_BACKEND}" = "vllm" ]; then
+    if [ "${AGENT_BACKEND}" = "epoch10" ]; then
+        CUDA_VISIBLE_DEVICES="${GPU_AGENT}" nohup bash -c "
+            set -e
+            ${ACTIVATE_AGENT}
+            exec python -m serve.epoch10_worker --host \"${LISTEN_HOST}\" --port \"${PORT_AGENT}\"
+        " > "${LOG_DIR}/agent_model.log" 2>&1 &
+    elif [ "${AGENT_BACKEND}" = "vllm" ]; then
         if [ -z "${VLLM_PYTHON}" ] || [ ! -x "${VLLM_PYTHON}" ]; then
             log_error "fast profile requires executable CARDIAC_VLLM_PYTHON"
             return 1
@@ -221,7 +234,7 @@ start_agent() {
     elif [ "${AGENT_BACKEND}" = "legacy" ]; then
         CUDA_VISIBLE_DEVICES=${GPU_AGENT} nohup bash -c "
             ${ACTIVATE_AGENT}
-            cd ${PROJECT_DIR}
+            cd \"${PROJECT_DIR}\"
             python -m serve.agent_worker \
                 --host ${LISTEN_HOST} \
                 --controller-address http://127.0.0.1:${PORT_CONTROLLER} \
@@ -231,13 +244,13 @@ start_agent() {
                 --device cuda
         " > "${LOG_DIR}/agent_model.log" 2>&1 &
     else
-        log_error "unknown CARDIAC_AGENT_BACKEND=${AGENT_BACKEND}; expected vllm or legacy"
+        log_error "unknown CARDIAC_AGENT_BACKEND=${AGENT_BACKEND}; expected epoch10, vllm or legacy"
         return 1
     fi
 
     local agent_pid=$!
     echo ${agent_pid} > "${PID_DIR}/agent_model.pid"
-    log_success "LLaVA Agent 已启动 | PID: ${agent_pid} | backend: ${AGENT_BACKEND} | GPU: ${GPU_AGENT}"
+    log_success "Agent 已启动 | PID: ${agent_pid} | backend: ${AGENT_BACKEND} | GPU: ${GPU_AGENT}"
     local waited=0
     local max_wait="${CARDIAC_AGENT_START_TIMEOUT:-360}"
     while [ "${waited}" -lt "${max_wait}" ]; do
@@ -268,7 +281,7 @@ start_worker() {
 
     CUDA_VISIBLE_DEVICES=${cuda_device} nohup bash -c "
         ${ACTIVATE_EXPERT}
-        cd ${PROJECT_DIR}
+        cd \"${PROJECT_DIR}\"
         python -m serve.${module} \
             --host ${LISTEN_HOST} \
             --port ${port} \
@@ -291,7 +304,7 @@ start_metrics_worker() {
 
     nohup bash -c "
         ${ACTIVATE_EXPERT}
-        cd ${PROJECT_DIR}
+        cd \"${PROJECT_DIR}\"
         python -m serve.metrics_worker \
             --host ${LISTEN_HOST} \
             --port ${port} \
@@ -315,7 +328,7 @@ start_mrg_worker() {
 
     nohup bash -c "
         ${ACTIVATE_EXPERT}
-        cd ${PROJECT_DIR}
+        cd \"${PROJECT_DIR}\"
         python -m serve.mrg_worker \
             --host ${LISTEN_HOST} \
             --port ${port} \
@@ -342,7 +355,7 @@ start_mir_worker() {
 
     nohup bash -c "
         ${ACTIVATE_EXPERT}
-        cd ${PROJECT_DIR}
+        cd \"${PROJECT_DIR}\"
         python -m serve.mir_worker \
             --host ${LISTEN_HOST} \
             --port ${port} \
@@ -366,7 +379,7 @@ start_seq_worker() {
 
     nohup bash -c "
         ${ACTIVATE_EXPERT}
-        cd ${PROJECT_DIR}
+        cd \"${PROJECT_DIR}\"
         python -m serve.seq_worker \
             --host ${LISTEN_HOST} \
             --port ${port} \
@@ -422,7 +435,12 @@ start_workers() {
 start_demo_backend() {
     log_info "启动 Demo Backend | port: ${DEMO_BACKEND_PORT} | env: ${CONDA_ENV_DEMO}"
 
-    # 强制清理占用目标端口的旧进程
+    if [ "${RUNTIME_PROFILE}" = "epoch10" ] && check_port "$DEMO_BACKEND_PORT"; then
+        log_error "Backend port ${DEMO_BACKEND_PORT} is in use."
+        return 1
+    fi
+
+    # Legacy restart behaviour.
     if check_port $DEMO_BACKEND_PORT; then
         log_warn "端口 ${DEMO_BACKEND_PORT} 已被占用，清理旧进程..."
         local old_pids
@@ -460,8 +478,12 @@ start_demo_backend() {
 
     nohup bash -c "
         ${ACTIVATE_DEMO}
-        cd ${PROJECT_DIR}
-        python -m app.server --serve --port ${DEMO_BACKEND_PORT}
+        cd \"${PROJECT_DIR}\"
+
+        if [ \"${RUNTIME_PROFILE}\" = epoch10 ]; then
+            exec python -m uvicorn app.routes.api:create_api_app --factory --host \"${LISTEN_HOST}\" --port \"${DEMO_BACKEND_PORT}\"
+        fi
+        exec python -m app.server --serve --port \"${DEMO_BACKEND_PORT}\"
     " > "${LOG_DIR}/demo_backend.log" 2>&1 &
 
     local backend_pid=$!
@@ -500,6 +522,11 @@ start_demo_backend() {
 start_demo_frontend() {
     log_info "启动 Demo Frontend | port: ${DEMO_FRONTEND_PORT} | env: ${CONDA_ENV_DEMO}"
 
+    if [ "${RUNTIME_PROFILE}" = "epoch10" ] && check_port "$DEMO_FRONTEND_PORT"; then
+        log_error "Frontend port ${DEMO_FRONTEND_PORT} is in use."
+        return 1
+    fi
+
     if check_port $DEMO_FRONTEND_PORT; then
         log_warn "端口 ${DEMO_FRONTEND_PORT} 已被占用，清理旧进程..."
         local old_pids
@@ -525,8 +552,8 @@ start_demo_frontend() {
 
     nohup bash -c "
         ${ACTIVATE_DEMO}
-        cd ${DEMO_DIR}
-        python -m http.server ${DEMO_FRONTEND_PORT}
+        cd \"${DEMO_DIR}\"
+        exec python -m http.server \"${DEMO_FRONTEND_PORT}\" --bind \"${LISTEN_HOST}\"
     " > "${LOG_DIR}/demo_frontend.log" 2>&1 &
     local frontend_pid=$!
     echo $frontend_pid > "${FRONTEND_PID_DIR}/frontend.pid"

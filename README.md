@@ -66,7 +66,7 @@ Upload (DICOM / NIfTI) → Agent Sequence Identification → Smart Frame Extract
 
 ## Architecture
 
-The diagram shows the legacy web demo shipped in this repository.
+The web API dispatches CMR tasks to local expert workers. The diagram shows the worker layout used by the legacy agent. The VLM profile connects to the Epoch 10 worker directly.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -171,13 +171,13 @@ Cardiac-Agent/
 
 ## Model Weights
 
-The [Epoch 10 checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. Inference requires the corresponding base weights and a runtime that implements this architecture. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
+The [Epoch 10 checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) combines a [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) language backbone with a [Hulu-Med](https://huggingface.co/ZJU-AI4H/Hulu-Med-7B) vision encoder. It contains the language LoRA adapter, updated visual encoder layers, multimodal projectors, and sampler state. The setup command below downloads the corresponding base weights and prepares the Hulu-Med encoder. The [legacy LLaVA checkpoint](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) supports the original web demo and `llava` worker.
 
 Place expert checkpoints under the subdirectories below. The legacy demo loads its archived LLaVA weights from `weights/agent/`.
 
 | Subdirectory | Checkpoint file | Model | Task | Worker |
 |---|---|---|---|---|
-| `VLM/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Epoch 10 multimodal agent | Compatible Epoch 10 runtime |
+| `VLM/` | LoRA, visual layers, projectors and sampler | Hulu-Med + Qwen3-VL-8B | Epoch 10 multimodal agent | `epoch10_worker.py` |
 | `agent/` | Archived Hugging Face files | LLaVA | Legacy multimodal agent and web demo | `agent_worker.py` |
 | `cine_seg_first_2CH/` | `Cine_2CH_seg1.pth` | Segmentation stage 1 | Cine 2-Chamber coarse | `cine_2ch_seg_worker.py` |
 | `cine_seg_second_2CH/` | `Cine_2CH_seg2.pth` | Segmentation stage 2 | Cine 2-Chamber refined | `cine_2ch_seg_worker.py` |
@@ -487,70 +487,65 @@ The agent's findings interpretation covers the following diagnostic items, each 
 - **Frontend**: Vanilla HTML / CSS / JavaScript
 - **Environment**: Conda (`cardiac_agent` for agent, `cardiac_models` for expert models)
 
-## Prerequisites
+## Quick start with VLM
 
-- Python 3.8+
-- CUDA-capable GPU(s) -- the agent and segmentation/classification workers require GPU
-- Conda (for environment management)
-- Model weights placed in `weights/`
+The public VLM profile uses the Epoch 10 checkpoint for sequence recognition, visual question
+answering, and expert-output synthesis. Report and segmentation requests use the CMR expert
+workers included in this repository.
 
-## Quick Start
-
-These commands run the legacy web demo included in this repository.
-
-### 1. Weights & Data Download
-
-| Resource | Hugging Face | Local path |
-|---|---|---|
-| **Epoch 10 checkpoint** | [Hulu-Med + Qwen3-VL-8B](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main/VLM) | `weights/VLM/` |
-| **Legacy LLaVA weights** | [Archived revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava) | LLaVA files from the root of the archived revision go in `weights/agent/`. |
-| **Expert checkpoints** | [Main revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/main) | Task subdirectories go in `weights/`. See [Model Weights](#model-weights). |
-| **Test data** | [TaipingQu/CMRAgentEvalSet](https://huggingface.co/datasets/TaipingQu/CMRAgentEvalSet) (dataset) | The supplementary dataset provides a comprehensive evaluation of CMR imaging findings, along with the corresponding API calls. |
-| **CMR-MULTI** | [TaipingQu/CMR-MULTI](https://huggingface.co/datasets/TaipingQu/CMR-MULTI) (dataset) | CMR multi-sequence segmentation dataset |
-
-### 2. Environment Setup
+Use Linux with Python 3.11, curl, lsof, and a CUDA GPU with bfloat16 support. Allow about 30 GB of disk space
+during setup. For the full web demo, use a GPU with sufficient memory for the VLM and experts,
+or put the expert workers on a second GPU.
 
 ```bash
-# Create and activate the agent environment
-conda create -n cardiac_agent python=3.10
-conda activate cardiac_agent
-pip install -r requirements.txt
-
-# Create and activate the expert models environment
-conda create -n cardiac_models python=3.10
-conda activate cardiac_models
-pip install -r requirements_models.txt
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements.txt
+python -m serve.epoch10_weights --with-experts
+CARDIAC_RUNTIME_PROFILE=epoch10 ./app/start.sh full
 ```
 
-### 3. Configuration
+Open http://127.0.0.1:8080. For a CMR report, upload SAX and 4CH cine as separate NIfTI files
+or per-series DICOM ZIP archives. You can also provide 2CH cine and SAX LGE.
 
-Copy `.env.example` to `.env` and set the required variables:
+The download command puts the checkpoint and its matching Hulu-Med encoder under
+`weights/VLM/`, the Qwen base under `weights/qwen3-vl-8b-instruct/`, and the experts in their
+task-specific subdirectories. All default paths resolve from the checkout directory. The
+downloader verifies the encoder checksum and fetches the pinned upstream processor code.
+
+To use a second GPU for experts, set `CARDIAC_GPU_SEG_2CH`, `CARDIAC_GPU_SEG_4CH`,
+`CARDIAC_GPU_SEG_SA`, `CARDIAC_GPU_SEG_LGE`, `CARDIAC_GPU_CDS` and `CARDIAC_GPU_NICMS`
+to its GPU index. Set `CARDIAC_GPU_AGENT` to the VLM GPU index.
+
+### VLM worker only
+
+Run the download command without `--with-experts`, then start the worker directly.
 
 ```bash
-cp app/.env.example app/.env
+python -m serve.epoch10_weights
+CUDA_VISIBLE_DEVICES=0 python -m serve.epoch10_worker --host 127.0.0.1 --port 40000
 ```
 
-Key environment variables:
-- `API_KEY` -- API key for the LLM service (used by MIR / RAG)
-- `API_BASE_URL` -- Base URL for the LLM API
-- `MODEL` -- LLM model name (default: `deepseek-chat`)
-
-### 4. Start All Services
+In a separate terminal, check the worker and run a text generation request.
 
 ```bash
-# Start everything (controller → agent → workers → demo)
-./app/start.sh full
-
-# Or start components individually:
-./app/start.sh controller    # Controller only
-./app/start.sh agent         # LLaVA Agent only
-./app/start.sh workers       # All expert workers
-./app/start.sh demo          # Backend + Frontend
+curl -fsS http://127.0.0.1:40000/health
+curl -fsS http://127.0.0.1:40000/generate \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Reply with the words cardiac test.","tokens":24}'
 ```
 
-### 5. Access the Web Demo
+### Legacy LLaVA checkpoint and evaluation data
 
-Open your browser and navigate to `http://localhost:8080`.
+The [legacy LLaVA revision](https://huggingface.co/TaipingQu/BAAI-Cardiac-Agent/tree/legacy-llava)
+preserves the original agent weights. Place its root model files in `weights/agent/` and use
+the legacy LLaVA environment with `CARDIAC_RUNTIME_PROFILE=legacy CARDIAC_AGENT_BACKEND=legacy`.
+The original expert environment specification is in `requirements_models.txt`.
+
+Evaluation data are available in [CMRAgentEvalSet](https://huggingface.co/datasets/TaipingQu/CMRAgentEvalSet);
+the multi-sequence segmentation dataset is available in [CMR-MULTI](https://huggingface.co/datasets/TaipingQu/CMR-MULTI).
 
 ### Service Management
 
@@ -566,7 +561,7 @@ Open your browser and navigate to `http://localhost:8080`.
 | Service | Port | Environment | GPU |
 |---|---|---|---|
 | Controller | 30000 | cardiac_agent | - |
-| LLaVA Agent | 40000 | cardiac_agent | Yes |
+| VLM or legacy LLaVA agent | 40000 | VLM or legacy environment | Yes |
 | Cine 2CH Segmentation | 21010 | cardiac_models | Yes |
 | Cine 4CH Segmentation | 21011 | cardiac_models | Yes |
 | Cine SA Segmentation | 21012 | cardiac_models | Yes |
